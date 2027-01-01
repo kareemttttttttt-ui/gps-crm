@@ -292,9 +292,11 @@ let brand='';
 const bk=l=>BR[l?.brand]?l.brand:'gps';
 const every=()=>Object.values(leads).filter(l=>!l.del);
 const all=()=>every().filter(l=>!brand||bk(l)===brand).sort((a,b)=>b.at-a.at);
-function code(l){if(l.code&&(l.imp||l.code.startsWith(BR[bk(l)][1]+'-')))return;const p=BR[bk(l)][1]+'-',n=Object.values(leads).reduce((m,x)=>x.id!==l.id&&x.code?.startsWith(p)?Math.max(m,+x.code.slice(p.length)):m,0);l.code=p+String(n+1).padStart(3,'0')}
+function code(l){if(l.codeManual&&l.code)return;if(l.code&&(l.imp||l.code.startsWith(BR[bk(l)][1]+'-')))return;const p=BR[bk(l)][1]+'-',n=Object.values(leads).reduce((m,x)=>x.id!==l.id&&x.code?.startsWith(p)?Math.max(m,+x.code.slice(p.length)):m,0);l.code=p+String(n+1).padStart(3,'0')}
 const SH=['leads','leads1','leads2','leads3'];
 const shard=id=>SH[[...id].reduce((a,c)=>a+c.charCodeAt(0),0)%4];
+const TYPES=['تصالح','قضايا عقارية','قضايا مدني','تأسيس شركات','شهر عقاري','رخص بناء','رخص تشغيل','قضايا جنائي'];
+const typeOpts=cur=>'<option value="">— اختار —</option>'+[...new Set([...TYPES,...(cur?[cur]:[])])].map(t=>`<option ${t===cur?'selected':''}>${esc(t)}</option>`).join('');
 const EX=[['campaign','الحملة'],['cstatus','حالة العميل'],['fstep','متابعة العميل'],['address','العنوان'],['gov','المحافظة'],['details','تفاصيل الموضوع'],['notes','ملاحظات']];
 const STEPS=['','لم تتم المتابعة','متابعة أولى','متابعة ثانية','متابعة ثالثة','تحديد موعد','متابعه واتساب','مكتملة','ارشفه'];
 const extraForm=l=>EX.map(([k,n])=>`<label>${n}${k==='fstep'?`<select id="f_${k}">${[...new Set([...STEPS,l?.[k]||''])].map(o=>`<option ${o===(l?.[k]||'')?'selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input id="f_${k}" value="${esc(l?.[k]||'')}" autocomplete="off">`}</label>`).join('');
@@ -502,7 +504,7 @@ function viewReport(){
 function reportText(){const p=report();return [`تقرير ${p.title} - مؤسسة GPS`,`عملاء جدد: ${p.fresh.length}`,`تعاقدات: ${p.won.length}`,`أتعاب التعاقدات: ${p.fees.toLocaleString('en')} ج`,`تواصلات متسجلة: ${p.calls}`,'مصادر العملاء الجدد: '+(p.sources.filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join('، ')||'مفيش')].join('\n')}
 async function reportCsv(){
   const p=report(),set=[...new Set([...p.fresh,...p.won])],cell=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
-  const rows=[[...EX.map(x=>x[1]),'الكود','الخانة','الاسم','الموبايل','المصدر','الموضوع','المرحلة','الأتعاب'],...set.map(l=>[...EX.map(x=>l[x[0]]||''),l.code||'',BR[bk(l)][0],l.name,l.phone,l.source,l.subject,stage(l.stage).n,l.fees||''])];
+  const rows=[[...EX.map(x=>x[1]),'كود العميل','الصفحة','اسم العميل','الموبايل','مصدر العميل','نوع الموضوع','المرحلة','الأتعاب'],...set.map(l=>[...EX.map(x=>l[x[0]]||''),l.code||'',BR[bk(l)][0],l.name,l.phone,l.source,l.subject,stage(l.stage).n,l.fees||''])];
   try{const d=window.claude?.use?await window.claude.use('downloads'):null;if(!d)return toast('التنزيل مش متاح هنا');await d.save({filename:'gps-report-'+repM+'.csv',data:'\ufeff'+rows.map(x=>x.map(cell).join(',')).join('\r\n')})}catch(e){toast('التنزيل متمش')}
 }
 
@@ -553,17 +555,19 @@ function render(){
 function sheet(title,body){$('sheet').innerHTML=`<header><h2>${esc(title)}</h2><button class="btn" data-act="close">إغلاق</button></header>${body}`;$('veil').classList.add('on');$('sheet').scrollTop=0}
 function close(){$('veil').classList.remove('on');open=null}
 const opts=(a,cur)=>a.map(([v,n])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(n)}</option>`).join('');
+function codeRead(old){const v=$('f_code').value.trim().toUpperCase();return !v?{code:'',codeManual:false}:v===(old?.code||'')?{}:{code:v,codeManual:true,imp:false}}
 function form(l){
   open=null;
   sheet(l?'تعديل البيانات':'عميل جديد',`${l?'':`<div class="panel"><h3>✨ من رسالة</h3><textarea id="paste" rows="3" placeholder="الصق رسالة العميل هنا" aria-label="رسالة العميل"></textarea><p class="hint">${ai?'الرسالة بتتبعت لـClaude علشان يقرأها.':'هيطلع رقم الموبايل من الرسالة.'}</p><button class="btn ai" data-act="parse">املا البيانات</button></div>`}
   <form id="f" data-id="${esc(l?.id||'')}" novalidate>
-  <label>الخانة<select id="f_brand">${Object.entries(BR).map(([k,v])=>`<option value="${k}" ${(l?bk(l):brand||'gps')===k?'selected':''}>${v[0]}</option>`).join('')}</select></label>
-  <label>الاسم<input id="f_name" value="${esc(l?.name)}" autocomplete="off"></label>
+  <label>الصفحة<select id="f_brand">${Object.entries(BR).map(([k,v])=>`<option value="${k}" ${(l?bk(l):brand||'gps')===k?'selected':''}>${v[0]}</option>`).join('')}</select></label>
+  <label>كود العميل<input id="f_code" dir="ltr" value="${esc(l?.code)}" placeholder="سيبه فاضي يتكتب لوحده" autocomplete="off"></label>
+  <label>اسم العميل<input id="f_name" value="${esc(l?.name)}" autocomplete="off"></label>
   <label>رقم الموبايل<input id="f_phone" inputmode="tel" dir="ltr" value="${esc(l?.phone)}" autocomplete="off"></label>
-  <label>جه منين<select id="f_source">${opts(SOURCES.map(s=>[s,s]),l?.source)}</select></label>
-  <label>موضوعه<input id="f_subject" value="${esc(l?.subject)}" placeholder="مثلًا: تأسيس شركة"></label>
+  <label>مصدر العميل<select id="f_source">${opts(SOURCES.map(s=>[s,s]),l?.source)}</select></label>
+  <label>نوع الموضوع<select id="f_subject">${typeOpts(l?.subject)}</select></label>
   <label>الأتعاب المتوقعة<input id="f_fees" inputmode="numeric" value="${l?.fees?num(l.fees):''}"></label>${extraForm(l)}
-  <label>ميعاد المتابعة<input id="f_next" type="date" value="${esc(l?l.next:'')}"></label>
+  <label>ميعاد المتابعة<input id="f_next" type="date" value="${esc(l?l.next:day())}"></label>
   <label>ميعاد استشارة أو زيارة<input id="f_appt" type="datetime-local" value="${esc(l?.appt)}"></label>
   <p id="f_err" style="color:var(--red);margin-bottom:8px"></p>
   <button class="btn p" style="width:100%">${l?'احفظ التعديل':'ضيف العميل'}</button></form>`);
@@ -571,15 +575,13 @@ function form(l){
 function detail(id){
   const l=leads[id];if(!l)return close();open=id;
   const p=phoneKey(l.phone),msg=encodeURIComponent((cfg.hello||'').replace('مؤسسة GPS للاستشارات القانونية',BR[bk(l)][2]).replace('{الاسم}',l.name));
-  sheet(l.name,`<p style="color:var(--mute)">${esc(l.source)}${l.subject?' ، '+esc(l.subject):''}${l.fees?' ، أتعاب '+num(l.fees)+' ج':''}</p>
-  <p dir="ltr" style="text-align:right;font:800 20px var(--disp)">${esc(l.phone)}</p>
-  <p class="hint">${esc(BR[bk(l)][0])} ${esc(l.code||'')}</p>${extraView(l)}<div class="row" style="margin:8px 0">${p?`<a class="btn g" href="https://wa.me/${p}?text=${msg}" target="_blank" rel="noopener">واتساب</a><a class="btn" href="tel:${esc(latin(l.phone).replace(/[^\d+]/g,''))}">اتصال</a>`:''}<button class="btn" data-act="copy">نسخ الرقم</button><button class="btn" data-act="edit">تعديل</button></div>
+  sheet(l.name,`<div class="panel facts">${[['كود العميل',l.code],['اسم العميل',l.name],['رقم الموبايل',l.phone],['الصفحة',BR[bk(l)][0]],['مصدر العميل',l.source],['نوع الموضوع',l.subject],['المسؤول',l.owner],['الأتعاب',l.fees?num(l.fees)+' ج':''],['آخر اللي اتقال',[...(l.log||[])].reverse().find(e=>e.k!=='مرحلة')?.t]].map(([k,v])=>`<p><small>${k}</small><b>${esc(v||'—')}</b></p>`).join('')}</div>${extraView(l)}<div class="row" style="margin:8px 0">${p?`<a class="btn g" href="https://wa.me/${p}?text=${msg}" target="_blank" rel="noopener">واتساب</a><a class="btn" href="tel:${esc(latin(l.phone).replace(/[^\d+]/g,''))}">اتصال</a>`:''}<button class="btn" data-act="copy">نسخ الرقم</button><button class="btn" data-act="edit">تعديل</button></div>
   ${ai?`<div class="panel"><button class="btn ai" data-act="draft">✨ اكتبلي رسالة متابعة</button><textarea id="draft" rows="4" hidden style="margin-top:8px" aria-label="الرسالة"></textarea><a class="btn g" id="send" hidden target="_blank" rel="noopener" style="margin-top:8px">ابعتها على واتساب</a></div>`:''}<h3>المرحلة</h3><div class="chips">${cfg.stages.map(s=>`<button class="chip" aria-pressed="${stage(l.stage).id===s.id}" data-setstage="${esc(s.id)}">${esc(s.n)}</button>`).join('')}</div>
   <div class="panel"><h3>سجّل تواصل</h3><label>النوع<select id="k">${opts(KINDS.map(x=>[x,x]))}</select></label><label>اتقال إيه<textarea id="txt" rows="2"></textarea></label>
   <label>المتابعة الجاية<select id="nx">${opts([['keep','سيبها زي ما هي'],[day(1),'بكرة'],[day(3),'بعد ٣ أيام'],[day(7),'بعد أسبوع'],['','مفيش متابعة']])}</select></label>
   <button class="btn p" data-act="log" style="width:100%">سجّل</button></div>
   ${l.next?`<p>المتابعة: <b>${nice(l.next)}</b></p>`:''}${l.appt?`<p>الميعاد: <b>${nice(l.appt)}</b></p>`:''}
-  <h3 style="margin:10px 0">تاريخ العميل</h3><div class="tl">${[...(l.log||[])].reverse().map(e=>`<p>${esc(e.t||e.k)}<small>${esc(e.k)} ، ${nice(dayOf(e.at))}</small></p>`).join('')}<p>اتضاف<small>${nice(dayOf(l.at))}</small></p></div>
+  <h3 style="margin:10px 0">تاريخ العميل</h3><div class="tl">${[...(l.log||[])].reverse().map(e=>`<p>${esc(e.t||e.k)}<small>${esc(e.k)} ، ${nice(dayOf(e.at))}${e.by?' ، '+esc(e.by):''}</small></p>`).join('')}<p>اتضاف<small>${nice(dayOf(l.at))}</small></p></div>
   <button class="btn d" data-act="del">حذف العميل</button>`);
 }
 
@@ -597,7 +599,7 @@ function endDemo(){demo=false;leads={};cfg=structuredClone(DEF);
   render()}
 async function exportCsv(){
   const cell=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
-  const rows=[[...EX.map(x=>x[1]),'الكود','الخانة','الاسم','الموبايل','المصدر','الموضوع','المرحلة','الأتعاب','المتابعة','تاريخ الإضافة','السجل'],...all().map(l=>[...EX.map(x=>l[x[0]]||''),l.code||'',BR[bk(l)][0],l.name,l.phone,l.source,l.subject,stage(l.stage).n,l.fees||'',l.next,dayOf(l.at),(l.log||[]).map(e=>dayOf(e.at)+' '+e.k+': '+e.t).join(' | ')])];
+  const rows=[[...EX.map(x=>x[1]),'كود العميل','الصفحة','اسم العميل','الموبايل','مصدر العميل','نوع الموضوع','المرحلة','الأتعاب','المتابعة','تاريخ الإضافة','السجل'],...all().map(l=>[...EX.map(x=>l[x[0]]||''),l.code||'',BR[bk(l)][0],l.name,l.phone,l.source,l.subject,stage(l.stage).n,l.fees||'',l.next,dayOf(l.at),(l.log||[]).map(e=>dayOf(e.at)+' '+e.k+': '+e.t).join(' | ')])];
   try{const d=window.claude?.use?await window.claude.use('downloads'):null;if(!d)return toast('التنزيل مش متاح هنا');await d.save({filename:'gps-crm-'+day()+'.csv',data:'\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n')})}catch(e){toast('التنزيل متمش')}
 }
 let armed='';
@@ -657,7 +659,8 @@ document.addEventListener('submit',e=>{
   if(!name)return $('f_err').textContent='اكتب اسم العميل.';
   const dup=phone&&every().find(x=>x.id!==id&&bk(x)===$('f_brand').value&&phoneKey(x.phone)===phoneKey(phone));
   if(dup&&e.target.dataset.dup!==phone){e.target.dataset.dup=phone;return $('f_err').textContent='الرقم ده متسجل باسم '+dup.name+'. دوس تاني لو عايز تضيفه برضه.'}
-  const l={...(old||{id:'l'+Date.now()+Math.random().toString(36).slice(2,6),at:Date.now(),stage:cfg.stages[0].id,log:[]}),name,phone,brand:$('f_brand').value,source:$('f_source').value,subject:$('f_subject').value.trim(),...extraRead(),fees:+latin($('f_fees').value).replace(/[^\d.]/g,'')||0,next:$('f_next').value,appt:$('f_appt').value};
+  const wanted=$('f_code').value.trim().toUpperCase();if(wanted&&every().some(x=>x.id!==old?.id&&x.code===wanted)){$('f_err').textContent='الكود ده مستخدم لعميل تاني';return}
+  const l={...(old||{id:'l'+Date.now()+Math.random().toString(36).slice(2,6),at:Date.now(),stage:cfg.stages[0].id,log:[],owner:window.SESSION?.role&&SESSION.role!=='admin'?SESSION.name:(cfg.app?.manager||'المدير')}),name,phone,brand:$('f_brand').value,source:$('f_source').value,subject:$('f_subject').value.trim(),...codeRead(old),...extraRead(),fees:+latin($('f_fees').value).replace(/[^\d.]/g,'')||0,next:$('f_next').value,appt:$('f_appt').value};
   save(l);detail(l.id);toast(old?'اتحفظ':'اتضاف العميل');
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
@@ -721,11 +724,12 @@ body.dash .hero .big,body.dash .hero .sub,body.dash .road{display:none}
 (()=>{
 const me=()=>window.SESSION||{role:'admin'};
 const isAdmin=()=>me().role==='admin';
-const base={brands:structuredClone(BR),sources:[...SOURCES],kinds:[...KINDS],steps:STEPS.filter(Boolean),app:{title:'GPS CRM',sub:'متابعة العملاء',manager:'مدير النظام',logo:document.querySelector('.brand>img').src,photo:document.querySelector('.manager-photo').src}};
+const base={brands:structuredClone(BR),sources:[...SOURCES],kinds:[...KINDS],steps:STEPS.filter(Boolean),types:[...TYPES],app:{title:'GPS CRM',sub:'متابعة العملاء',manager:'مدير النظام',logo:document.querySelector('.brand>img').src,photo:document.querySelector('.manager-photo').src}};
 const fill=(a,v)=>a.splice(0,a.length,...v);
 const app=()=>({...base.app,...(cfg.app||{})});
 function apply(){
   for(const k in BR){const o=cfg.brands?.[k]||{};BR[k][0]=o.name||base.brands[k][0];BR[k][2]=o.full||base.brands[k][2]}
+  fill(TYPES,cfg.types?.length?cfg.types:base.types);
   fill(SOURCES,cfg.sources?.length?cfg.sources:base.sources);
   fill(KINDS,cfg.kinds?.length?cfg.kinds:base.kinds);
   fill(STEPS,['',...(cfg.steps?.length?cfg.steps:base.steps)]);
@@ -752,7 +756,7 @@ function bulkBar(){
   const d=document.createElement('div');d.className='panel bulk';
   d.innerHTML=picking?`<b>اخترت ${picked.size}</b><div class="row" style="margin:8px 0"><button class="btn" data-bulk="all">اختار الظاهرين</button><button class="btn" data-bulk="off">إلغاء</button></div>
   <label>انقل لمرحلة<select id="b_stage"><option value="">—</option>${cfg.stages.map(s=>`<option value="${esc(s.id)}">${esc(s.n)}</option>`).join('')}</select></label>
-  <label>انقل لخانة<select id="b_brand"><option value="">—</option>${Object.entries(BR).map(([k,v])=>`<option value="${k}">${esc(v[0])}</option>`).join('')}</select></label>
+  <label>انقل لصفحة<select id="b_brand"><option value="">—</option>${Object.entries(BR).map(([k,v])=>`<option value="${k}">${esc(v[0])}</option>`).join('')}</select></label>
   <div class="row"><button class="btn p" data-bulk="move">نفّذ النقل</button><button class="btn d" data-bulk="del">احذف المختارين</button></div>`:`<button class="btn" data-bulk="on" style="width:100%">تحديد عدة عملاء</button>`;
   const list=$('list');if(list)list.before(d);
   list?.querySelectorAll('[data-open]').forEach(e=>e.classList.toggle('sel',picking&&picked.has(e.dataset.open)));
@@ -775,8 +779,8 @@ viewSettings=()=>{
   return `<div class="adm"><h2 class="group"><i></i>لوحة التحكم</h2>
   <details class="panel" id="d_team"><summary>👥 المستخدمين والصلاحيات</summary><p class="hint">الموظف: يضيف ويعدّل. مشاهدة بس: يقرا من غير تعديل. الحذف والإعدادات للمدير بس.</p><div id="members"></div>
     <label>اسم الموظف<input id="u_name"></label><label>الإيميل<input id="u_mail" type="email" dir="ltr" autocomplete="off"></label><label>كلمة سر (6 على الأقل)<input id="u_pass" type="text" dir="ltr" autocomplete="off"></label><label>الصلاحية<select id="u_role"><option value="editor">موظف</option><option value="viewer">مشاهدة بس</option></select></label><button class="btn p" data-adm="adduser">ضيف المستخدم</button></details>
-  <details class="panel"><summary>✏️ الأسماء والقوائم</summary>${Object.keys(BR).map(k=>`<label>اسم خانة ${BR[k][1]}<input id="bn_${k}" value="${esc(BR[k][0])}"></label><label>الاسم اللي بيظهر في الرسايل<input id="bf_${k}" value="${esc(BR[k][2])}"></label><label>رسالة واتساب للخانة (فاضي = الرسالة العامة)<textarea id="bh_${k}" rows="2">${esc(cfg.brands?.[k]?.hello||'')}</textarea></label>`).join('')}
-    ${area('l_src','مصادر العملاء',SOURCES)}${area('l_kind','أنواع التواصل',KINDS)}${area('l_step','حالات المتابعة',STEPS.filter(Boolean))}<button class="btn p" data-adm="lists">احفظ الأسماء والقوائم</button></details>
+  <details class="panel"><summary>✏️ الأسماء والقوائم</summary>${Object.keys(BR).map(k=>`<label>اسم صفحة ${BR[k][1]}<input id="bn_${k}" value="${esc(BR[k][0])}"></label><label>الاسم اللي بيظهر في الرسايل<input id="bf_${k}" value="${esc(BR[k][2])}"></label><label>رسالة واتساب للصفحة (فاضي = الرسالة العامة)<textarea id="bh_${k}" rows="2">${esc(cfg.brands?.[k]?.hello||'')}</textarea></label>`).join('')}
+    ${area('l_type','أنواع الموضوع',TYPES)}${area('l_src','مصادر العملاء',SOURCES)}${area('l_kind','أنواع التواصل',KINDS)}${area('l_step','حالات المتابعة',STEPS.filter(Boolean))}<button class="btn p" data-adm="lists">احفظ الأسماء والقوائم</button></details>
   <details class="panel"><summary>🎨 الشكل والهوية</summary><label>اسم البرنامج<input id="a_title" value="${esc(a.title)}"></label><label>السطر اللي تحته<input id="a_sub" value="${esc(a.sub)}"></label><label>لقب المدير<input id="a_manager" value="${esc(a.manager)}"></label><label>لوجو جديد<input type="file" id="a_logo" accept="image/*"></label><label>صورة المدير<input type="file" id="a_photo" accept="image/*"></label><div class="row"><button class="btn p" data-adm="look">احفظ الشكل</button><button class="btn" data-adm="lookreset">رجّع الأصلي</button></div></details>
   <details class="panel"><summary>🗄️ إدارة البيانات</summary><p class="hint">النسخة الاحتياطية فيها كل العملاء والإعدادات. احفظها في مكان آمن.</p><div class="row"><button class="btn p" data-adm="backup">نزّل نسخة احتياطية</button></div><label style="margin-top:8px">استرجاع من نسخة<input type="file" id="a_restore" accept=".json"></label><p class="hint">الاسترجاع بيكتب فوق العملاء اللي في النسخة، ومش بيمسح الجداد.</p><button class="btn d" data-adm="purge">مسح المحذوفين نهائيًا</button></details></div>
   ${_settings()}${account()}`;
@@ -808,7 +812,7 @@ document.addEventListener('click',async e=>{
     else if(w==='all')$('list').querySelectorAll('[data-open]').forEach(x=>picked.add(x.dataset.open));
     else{if(!picked.size)return toast('اختار عملاء الأول');
       const st=$('b_stage').value,br=$('b_brand').value;
-      if(w==='move'&&!st&&!br)return toast('اختار مرحلة أو خانة');
+      if(w==='move'&&!st&&!br)return toast('اختار مرحلة أو صفحة');
       if(!confirm((w==='del'?'تحذف ':'تنقل ')+picked.size+' عميل؟'))return;
       for(const id of picked){const l=leads[id];if(!l)continue;
         if(w==='del')save({...l,del:Date.now()});
@@ -826,7 +830,7 @@ document.addEventListener('click',async e=>{
       el.disabled=true;await TEAM.add(u,pw);$('u_name').value=$('u_mail').value=$('u_pass').value='';el.disabled=false;toast('اتضاف المستخدم');return loadMembers()}
     if(act==='rmuser'){if(!confirm('تلغي دخول المستخدم ده؟'))return;await TEAM.remove(el.dataset.id);toast('اتلغى دخوله');return loadMembers()}
     if(act==='lists'){cfg.brands=Object.fromEntries(Object.keys(BR).map(k=>[k,{name:$('bn_'+k).value.trim(),full:$('bf_'+k).value.trim(),hello:$('bh_'+k).value.trim()}]));
-      cfg.sources=lines('l_src');cfg.kinds=lines('l_kind');cfg.steps=lines('l_step');forced=true;saveCfg();return toast('اتحفظ')}
+      cfg.types=lines('l_type');cfg.sources=lines('l_src');cfg.kinds=lines('l_kind');cfg.steps=lines('l_step');forced=true;saveCfg();return toast('اتحفظ')}
     if(act==='look'){const a={...(cfg.app||{}),title:$('a_title').value.trim()||base.app.title,sub:$('a_sub').value.trim(),manager:$('a_manager').value.trim()};
       for(const [id,key] of [['a_logo','logo'],['a_photo','photo']])if($(id).files[0])a[key]=await small($(id).files[0],256);
       cfg.app=a;forced=true;saveCfg();return toast('اتحفظ الشكل')}
@@ -857,16 +861,17 @@ body.sheetview .wrap{max-width:1180px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.tabs button.on{outline:3px solid var(--gold2)}
 .sr{border-radius:16px;padding:10px 12px;margin-bottom:8px;background:#ffffff0d;border:1px solid #ffffff1f;border-inline-start:6px solid #35c58a;display:grid;gap:6px}
 .sr.late{border-inline-start-color:#ff5d6c}.sr.today{border-inline-start-color:#f2c14e}.sr.none{border-inline-start-color:#8b93a8}
-.sr .who{cursor:pointer}.sr b{font-size:15px}.sr small{display:block;opacity:.75;overflow-wrap:anywhere}
+.sr .who{cursor:pointer;background:none;border:0;color:inherit;font:inherit;text-align:start;padding:0}.sr b{font-size:15px}.sr small{display:block;opacity:.75;overflow-wrap:anywhere}
 .sr .acts{display:flex;gap:6px;flex-wrap:wrap}.sr .acts .btn{padding:6px 12px}
 .sr select,.sr input{margin:0;width:100%}.sr form{display:grid;gap:6px}
-@media(min-width:900px){.qa{grid-template-columns:1fr 1fr 2fr 1fr auto}.sr{grid-template-columns:1.3fr 1.6fr .9fr .8fr auto;align-items:center}.sr form{grid-column:1/-1;grid-template-columns:3fr 1fr 1fr auto}}
+@media(min-width:900px){.qa{grid-template-columns:repeat(3,1fr)}.sr{grid-template-columns:1.3fr 1.6fr .9fr .8fr auto;align-items:center}.sr form{grid-column:1/-1;grid-template-columns:3fr 1fr 1fr auto}}
 .role-viewer .qa,.role-viewer .sr .edit,.role-viewer .sr select{display:none!important}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.facts p{margin:0}.facts small{display:block;opacity:.7}.facts b{overflow-wrap:anywhere}
 </style>
 <script>
 (()=>{
 let tab='today',editing=null,limit=100,force=false,synced=false;
-const draft={p:'',n:'',s:'',b:'gps'};
+const draft={p:'',n:'',s:'',t:'',c:'',b:'gps'};
 const myName=()=>window.SESSION?.role&&SESSION.role!=='admin'?(SESSION.name||'موظف'):(cfg.app?.manager||'المدير');
 const team=()=>[...new Set([cfg.app?.manager||'المدير',...(cfg.team||[]),myName()])];
 const state=l=>!l.next?'none':l.next<day()?'late':l.next===day()?'today':'ok';
@@ -879,11 +884,11 @@ window.viewSheet=()=>{
   const open_=all().filter(isOpen),count=k=>open_.filter(inTab[k]).length;
   const rows=open_.filter(inTab[tab]).sort((a,b)=>(a.next||'').localeCompare(b.next||'')||(a.at||0)-(b.at||0));
   return `<div id="sheetbox"><div class="panel"><h3>عميل جديد من الواتساب</h3><div class="qa">
-    <input id="q_p" dir="ltr" inputmode="tel" placeholder="الرقم" value="${esc(draft.p)}" aria-label="الرقم"><input id="q_n" placeholder="الاسم (لو معروف)" value="${esc(draft.n)}" aria-label="الاسم"><input id="q_s" placeholder="استفساره" value="${esc(draft.s)}" aria-label="الاستفسار">
-    <select id="q_b" aria-label="الخانة">${Object.entries(BR).map(([k,v])=>`<option value="${k}" ${draft.b===k?'selected':''}>${esc(v[0])}</option>`).join('')}</select><button class="btn p" data-sh="add">سجّل</button></div><p class="dup" id="q_d">${dupText()}</p></div>
+    <input id="q_c" dir="ltr" placeholder="كود العميل (تلقائي)" value="${esc(draft.c)}" aria-label="كود العميل"><input id="q_p" dir="ltr" inputmode="tel" placeholder="الرقم" value="${esc(draft.p)}" aria-label="الرقم"><input id="q_n" placeholder="اسم العميل (لو معروف)" value="${esc(draft.n)}" aria-label="الاسم"><select id="q_t" aria-label="نوع الموضوع">${typeOpts(draft.t).replace('— اختار —','نوع الموضوع')}</select><input id="q_s" placeholder="استفساره" value="${esc(draft.s)}" aria-label="الاستفسار">
+    <select id="q_b" aria-label="الصفحة">${Object.entries(BR).map(([k,v])=>`<option value="${k}" ${draft.b===k?'selected':''}>${esc(v[0])}</option>`).join('')}</select><button class="btn p" data-sh="add">سجّل</button></div><p class="dup" id="q_d">${dupText()}</p></div>
   <div class="tabs">${[['today','النهارده والمتأخر'],['none','من غير ميعاد'],['next','الجاي'],['mine','بتوعي'],['all','كل المفتوحين']].map(([k,n])=>`<button class="btn ${tab===k?'on':''}" data-sh="tab" data-k="${k}">${n} (${count(k)})</button>`).join('')}</div>
   ${rows.slice(0,limit).map(l=>{const last_=[...(l.log||[])].reverse().find(x=>x.k!=='مرحلة');return `<div class="sr ${state(l)}" data-id="${esc(l.id)}">
-    <div class="who" data-open="${esc(l.id)}"><b>${esc(l.name)}</b><small dir="ltr">${esc(l.phone||'')}</small><small>${esc(l.subject||'')}</small></div>
+    <button type="button" class="who" data-open="${esc(l.id)}"><b>${esc(l.name)}</b><small dir="ltr">${esc(l.code||'')}</small><small dir="ltr">${esc(l.phone||'')}</small><small>${esc(l.subject||'')}</small></button>
     <div><small>${esc(stage(l.stage).n)}</small>${last_?esc(last_.t)+'<small>'+esc(last_.by||'')+'</small>':'<small>لسه محدش كلمه</small>'}</div>
     <div><b>${when(l)}</b></div>
     <select data-own="${esc(l.id)}" aria-label="المسؤول"><option value="">— مين ماسكه؟ —</option>${[...new Set([...team(),...(l.owner?[l.owner]:[])])].map(n=>`<option ${l.owner===n?'selected':''}>${esc(n)}</option>`).join('')}</select>
@@ -908,13 +913,14 @@ const addNew=()=>{
   const phone=draft.p.trim(),name=draft.n.trim();
   if(phoneKey(phone).length<10)return toast('اكتب رقم صحيح');
   if(dup(phone))return toast('الرقم متسجل قبل كده');
-  const l={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),brand:draft.b,name:name||phone,phone,subject:draft.s.trim(),source:'واتساب',stage:'new',at:Date.now(),next:day(),owner:myName(),log:[]};
-  Object.assign(draft,{p:'',n:'',s:''});tab='today';put(l);toast('اتسجل، وهيفضل قدامك لحد ما تقفله');
+  const c=draft.c.trim().toUpperCase();if(c&&every().some(x=>x.code===c))return toast('الكود ده مستخدم');
+  const l={...(c?{code:c,codeManual:true}:{}),...(draft.s.trim()?{details:draft.s.trim()}:{}),id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),brand:draft.b,name:name||phone,phone,subject:draft.t,source:'واتساب',stage:'new',at:Date.now(),next:day(),owner:myName(),log:[]};
+  Object.assign(draft,{p:'',n:'',s:'',t:'',c:''});tab='today';put(l);toast('اتسجل، وهيفضل قدامك لحد ما تقفله');
 };
-document.addEventListener('input',e=>{const k={q_p:'p',q_n:'n',q_s:'s',q_b:'b'}[e.target.id];if(!k)return;draft[k]=e.target.value;if(k==='p')$('q_d').innerHTML=dupText()});
+document.addEventListener('input',e=>{const k={q_p:'p',q_n:'n',q_s:'s',q_t:'t',q_c:'c',q_b:'b'}[e.target.id];if(!k)return;draft[k]=e.target.value;if(k==='p')$('q_d').innerHTML=dupText()});
 document.addEventListener('paste',e=>{if(e.target.id!=='q_p')return;const t=latin(e.clipboardData.getData('text')),m=t.match(/\+?\d[\d\s-]{8,}\d/);if(!m||m[0]===t.trim())return;e.preventDefault();
   draft.p=m[0].replace(/[\s-]/g,'');draft.s=t.replace(m[0],'').replace(/\s+/g,' ').trim();$('q_p').value=draft.p;$('q_s').value=draft.s;$('q_d').innerHTML=dupText()});
-document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(['q_p','q_n','q_s'].includes(e.target.id))addNew();if(e.target.id==='r_t')e.target.closest('form').querySelector('[data-sh="done"]').click()});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(['q_c','q_p','q_n','q_s'].includes(e.target.id))addNew();if(e.target.id==='r_t')e.target.closest('form').querySelector('[data-sh="done"]').click()});
 document.addEventListener('change',e=>{const id=e.target.dataset?.own;if(!id||!leads[id])return;e.target.blur();put({...leads[id],owner:e.target.value})});
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-sh]');if(!b)return;e.stopPropagation();

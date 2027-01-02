@@ -297,9 +297,8 @@ const SH=['leads','leads1','leads2','leads3'];
 const shard=id=>SH[[...id].reduce((a,c)=>a+c.charCodeAt(0),0)%4];
 const TYPES=['تصالح','قضايا عقارية','قضايا مدني','تأسيس شركات','شهر عقاري','رخص بناء','رخص تشغيل','قضايا جنائي'];
 const typeOpts=cur=>'<option value="">— اختار —</option>'+[...new Set([...TYPES,...(cur?[cur]:[])])].map(t=>`<option ${t===cur?'selected':''}>${esc(t)}</option>`).join('');
-const EX=[['campaign','الحملة'],['cstatus','حالة العميل'],['fstep','متابعة العميل'],['address','العنوان'],['gov','المحافظة'],['details','تفاصيل الموضوع'],['notes','ملاحظات']];
-const STEPS=['','لم تتم المتابعة','متابعة أولى','متابعة ثانية','متابعة ثالثة','تحديد موعد','متابعه واتساب','مكتملة','ارشفه'];
-const extraForm=l=>EX.map(([k,n])=>`<label>${n}${k==='fstep'?`<select id="f_${k}">${[...new Set([...STEPS,l?.[k]||''])].map(o=>`<option ${o===(l?.[k]||'')?'selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input id="f_${k}" value="${esc(l?.[k]||'')}" autocomplete="off">`}</label>`).join('');
+const EX=[['campaign','الحملة'],['address','العنوان'],['gov','المحافظة'],['details','تفاصيل الموضوع'],['notes','ملاحظات']];
+const extraForm=l=>EX.map(([k,n])=>`<label>${n}<input id="f_${k}" value="${esc(l?.[k]||'')}" autocomplete="off"></label>`).join('');
 const extraRead=()=>Object.fromEntries(EX.map(([k])=>[k,$('f_'+k).value.trim()]));
 const extraView=l=>EX.filter(([k])=>l[k]).map(([k,n])=>`<p class="hint">${n}: ${esc(l[k])}</p>`).join('');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -526,7 +525,7 @@ function viewDash(){
   const now=new Date(),f=o=>new Intl.DateTimeFormat('ar-EG',o).format(now),bell=L.filter(l=>due(l)||fresh(l)).length;
   return `<div class="top"><div class="now">${f({weekday:'long',day:'numeric',month:'long',year:'numeric'})}<small>${f({hour:'numeric',minute:'2-digit'})}</small></div>
   <input id="dq" type="search" placeholder="ابحث عن عميل أو رقم هاتف، ودوس Enter" aria-label="بحث"><button class="bell" data-view="cal" aria-label="التنبيهات">🔔<em>${bell}</em></button></div>
-  <div class="hgrid"><div class="banner"><img src="${HERO}" alt=""><div><h2>GPS CRM</h2><p>إدارة عملائك بذكاء.. تصنع الفرق</p><button class="gbtn" data-view="list">عرض العملاء ←</button></div></div>
+  ${window.callStats?callStats():''}<div class="hgrid"><div class="banner"><img src="${HERO}" alt=""><div><h2>GPS CRM</h2><p>إدارة عملائك بذكاء.. تصنع الفرق</p><button class="gbtn" data-view="list">عرض العملاء ←</button></div></div>
   <div class="kpis">${kpi('#e6a83c','👤',real.filter(l=>dayOf(l.at).slice(0,7)===day().slice(0,7)).length,'عملاء جدد')}${kpi('#19d3c5','👥',L.length,'إجمالي العملاء')}${kpi('#b14cff','🎧',is('open'),'قيد المتابعة')}${kpi('#2f8cff','🤝',is('won'),'تعاقدات')}</div></div>
   <div class="mid"><div class="box"><h3>📊 تحليل الأداء <small>عملاء جدد، آخر 6 شهور</small></h3><div class="cols3">${months.map((m,i)=>`<div><b>${m.v}</b><i class="${i===5?'au':''}" style="height:${6+m.v/mx*130}px"></i><span>${m.n}</span></div>`).join('')}</div></div>
   <div class="box"><h3>◔ مراحل العملاء</h3><div class="ringw"><div class="ring" style="background:conic-gradient(${L.length?ring:'#223 0 100%'})"><div><b>${rate}%</b><span>معدل التحويل</span></div></div><ul>${parts.map(p=>`<li><i style="background:${p[2]}"></i>${p[0]} <b>${Math.round(p[1]/tot*100)}%</b></li>`).join('')}</ul></div></div>
@@ -543,7 +542,7 @@ function render(){
   $('headline').textContent=n?(n===1?'عميل واحد مستني منك':n===2?'عميلين مستنيين منك':n+(n<11?' عملاء':' عميل')+' مستنيين منك'):(h<12?'صباح الخير':'مساء الخير');
   $('subline').textContent=L.length?L.filter(isOpen).length+' في الطريق، و'+L.filter(x=>stage(x.stage).k==='won').length+' تعاقدوا':'ابدأ بأول عميل، وهتشوف طريقه من هنا';
   $('road').innerHTML=cfg.stages.map(s=>{const c=L.filter(l=>stage(l.stage).id===s.id).length;return `<button class="stop ${c?'has':''} ${s.k}" data-road="${esc(s.id)}"><div class="pin"><b>${c}</b></div><span>${esc(s.n)}</span></button>`}).join('');
-  $('nav').innerHTML=[['dash','الداشبورد','M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z'],['sheet','الشيت','M4 4h16v16H4zM4 9h16M4 14h16M10 4v16'],['list','العملاء','M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M3 20c0-3.500 2.700-5.500 6-5.500s6 2 6 5.500M16 5a3 3 0 0 1 0 6M18 15c2 .7 3 2.500 3 5'],['cal','التقويم','M5 5h14v15H5zM5 10h14M9 3v4M15 3v4']].map(([v,t,d])=>`<button data-view="${v}" ${view===v?'aria-current="page"':''}><svg viewBox="0 0 24 24"><path d="${d}"/></svg>${t}</button>`).join('');
+  $('nav').innerHTML=[['dash','الداشبورد','M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z'],['list','العملاء','M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M3 20c0-3.500 2.700-5.500 6-5.500s6 2 6 5.500M16 5a3 3 0 0 1 0 6M18 15c2 .7 3 2.500 3 5'],['cal','التقويم','M5 5h14v15H5zM5 10h14M9 3v4M15 3v4'],['sheet','مكالمات اليوم','M4 4h16v16H4zM4 9h16M4 14h16M10 4v16']].map(([v,t,d])=>`<button data-view="${v}" ${view===v?'aria-current="page"':''}><svg viewBox="0 0 24 24"><path d="${d}"/></svg>${t}</button>`).join('');
   document.querySelector('.hero').classList.toggle('slim',view!=='dash');
   const m=$('main');
   if(m.contains(document.activeElement)&&document.activeElement.matches('input,textarea')){if($('list'))$('list').innerHTML=listHtml();return}
@@ -724,7 +723,7 @@ body.dash .hero .big,body.dash .hero .sub,body.dash .road{display:none}
 (()=>{
 const me=()=>window.SESSION||{role:'admin'};
 const isAdmin=()=>me().role==='admin';
-const base={brands:structuredClone(BR),sources:[...SOURCES],kinds:[...KINDS],steps:STEPS.filter(Boolean),types:[...TYPES],app:{title:'GPS CRM',sub:'متابعة العملاء',manager:'مدير النظام',logo:document.querySelector('.brand>img').src,photo:document.querySelector('.manager-photo').src}};
+const base={brands:structuredClone(BR),sources:[...SOURCES],kinds:[...KINDS],types:[...TYPES],app:{title:'GPS CRM',sub:'متابعة العملاء',manager:'مدير النظام',logo:document.querySelector('.brand>img').src,photo:document.querySelector('.manager-photo').src}};
 const fill=(a,v)=>a.splice(0,a.length,...v);
 const app=()=>({...base.app,...(cfg.app||{})});
 function apply(){
@@ -732,7 +731,6 @@ function apply(){
   fill(TYPES,cfg.types?.length?cfg.types:base.types);
   fill(SOURCES,cfg.sources?.length?cfg.sources:base.sources);
   fill(KINDS,cfg.kinds?.length?cfg.kinds:base.kinds);
-  fill(STEPS,['',...(cfg.steps?.length?cfg.steps:base.steps)]);
   const a=app(),h=document.querySelector('.brand h1');
   h.firstChild.textContent=a.title;h.querySelector('small').textContent=a.sub;document.title=a.title;
   document.querySelector('.brand>img').src=a.logo;document.querySelector('.manager-photo').src=a.photo;
@@ -780,7 +778,7 @@ viewSettings=()=>{
   <details class="panel" id="d_team"><summary>👥 المستخدمين والصلاحيات</summary><p class="hint">الموظف: يضيف ويعدّل. مشاهدة بس: يقرا من غير تعديل. الحذف والإعدادات للمدير بس.</p><div id="members"></div>
     <label>اسم الموظف<input id="u_name"></label><label>الإيميل<input id="u_mail" type="email" dir="ltr" autocomplete="off"></label><label>كلمة سر (6 على الأقل)<input id="u_pass" type="text" dir="ltr" autocomplete="off"></label><label>الصلاحية<select id="u_role"><option value="editor">موظف</option><option value="viewer">مشاهدة بس</option></select></label><button class="btn p" data-adm="adduser">ضيف المستخدم</button></details>
   <details class="panel"><summary>✏️ الأسماء والقوائم</summary>${Object.keys(BR).map(k=>`<label>اسم صفحة ${BR[k][1]}<input id="bn_${k}" value="${esc(BR[k][0])}"></label><label>الاسم اللي بيظهر في الرسايل<input id="bf_${k}" value="${esc(BR[k][2])}"></label><label>رسالة واتساب للصفحة (فاضي = الرسالة العامة)<textarea id="bh_${k}" rows="2">${esc(cfg.brands?.[k]?.hello||'')}</textarea></label>`).join('')}
-    ${area('l_type','أنواع الموضوع',TYPES)}${area('l_src','مصادر العملاء',SOURCES)}${area('l_kind','أنواع التواصل',KINDS)}${area('l_step','حالات المتابعة',STEPS.filter(Boolean))}<button class="btn p" data-adm="lists">احفظ الأسماء والقوائم</button></details>
+    ${area('l_type','أنواع الموضوع',TYPES)}${area('l_src','مصادر العملاء',SOURCES)}${area('l_kind','أنواع التواصل',KINDS)}<button class="btn p" data-adm="lists">احفظ الأسماء والقوائم</button></details>
   <details class="panel"><summary>🎨 الشكل والهوية</summary><label>اسم البرنامج<input id="a_title" value="${esc(a.title)}"></label><label>السطر اللي تحته<input id="a_sub" value="${esc(a.sub)}"></label><label>لقب المدير<input id="a_manager" value="${esc(a.manager)}"></label><label>لوجو جديد<input type="file" id="a_logo" accept="image/*"></label><label>صورة المدير<input type="file" id="a_photo" accept="image/*"></label><div class="row"><button class="btn p" data-adm="look">احفظ الشكل</button><button class="btn" data-adm="lookreset">رجّع الأصلي</button></div></details>
   <details class="panel"><summary>🗄️ إدارة البيانات</summary><p class="hint">النسخة الاحتياطية فيها كل العملاء والإعدادات. احفظها في مكان آمن.</p><div class="row"><button class="btn p" data-adm="backup">نزّل نسخة احتياطية</button></div><label style="margin-top:8px">استرجاع من نسخة<input type="file" id="a_restore" accept=".json"></label><p class="hint">الاسترجاع بيكتب فوق العملاء اللي في النسخة، ومش بيمسح الجداد.</p><button class="btn d" data-adm="purge">مسح المحذوفين نهائيًا</button></details></div>
   ${_settings()}${account()}`;
@@ -830,7 +828,7 @@ document.addEventListener('click',async e=>{
       el.disabled=true;await TEAM.add(u,pw);$('u_name').value=$('u_mail').value=$('u_pass').value='';el.disabled=false;toast('اتضاف المستخدم');return loadMembers()}
     if(act==='rmuser'){if(!confirm('تلغي دخول المستخدم ده؟'))return;await TEAM.remove(el.dataset.id);toast('اتلغى دخوله');return loadMembers()}
     if(act==='lists'){cfg.brands=Object.fromEntries(Object.keys(BR).map(k=>[k,{name:$('bn_'+k).value.trim(),full:$('bf_'+k).value.trim(),hello:$('bh_'+k).value.trim()}]));
-      cfg.types=lines('l_type');cfg.sources=lines('l_src');cfg.kinds=lines('l_kind');cfg.steps=lines('l_step');forced=true;saveCfg();return toast('اتحفظ')}
+      cfg.types=lines('l_type');cfg.sources=lines('l_src');cfg.kinds=lines('l_kind');forced=true;saveCfg();return toast('اتحفظ')}
     if(act==='look'){const a={...(cfg.app||{}),title:$('a_title').value.trim()||base.app.title,sub:$('a_sub').value.trim(),manager:$('a_manager').value.trim()};
       for(const [id,key] of [['a_logo','logo'],['a_photo','photo']])if($(id).files[0])a[key]=await small($(id).files[0],256);
       cfg.app=a;forced=true;saveCfg();return toast('اتحفظ الشكل')}
@@ -854,95 +852,193 @@ document.addEventListener('change',async e=>{
 if(ready)render();
 })();
 </script>
-<style>
-body.sheetview .wrap{max-width:1180px}
-.qa{display:grid;gap:8px;grid-template-columns:1fr}.qa input,.qa select{margin:0;width:100%}
-.dup{color:#ffb4b4;font-weight:700}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.tabs button.on{outline:3px solid var(--gold2)}
-.sr{border-radius:16px;padding:10px 12px;margin-bottom:8px;background:#ffffff0d;border:1px solid #ffffff1f;border-inline-start:6px solid #35c58a;display:grid;gap:6px}
-.sr.late{border-inline-start-color:#ff5d6c}.sr.today{border-inline-start-color:#f2c14e}.sr.none{border-inline-start-color:#8b93a8}
-.sr .who{cursor:pointer;background:none;border:0;color:inherit;font:inherit;text-align:start;padding:0}.sr b{font-size:15px}.sr small{display:block;opacity:.75;overflow-wrap:anywhere}
-.sr .acts{display:flex;gap:6px;flex-wrap:wrap}.sr .acts .btn{padding:6px 12px}
-.sr select,.sr input{margin:0;width:100%}.sr form{display:grid;gap:6px}
-@media(min-width:900px){.qa{grid-template-columns:repeat(3,1fr)}.sr{grid-template-columns:1.3fr 1.6fr .9fr .8fr auto;align-items:center}.sr form{grid-column:1/-1;grid-template-columns:3fr 1fr 1fr auto}}
-.role-viewer .qa,.role-viewer .sr .edit,.role-viewer .sr select{display:none!important}
-.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.facts p{margin:0}.facts small{display:block;opacity:.7}.facts b{overflow-wrap:anywhere}
-</style>
 <script>
 (()=>{
-let tab='today',editing=null,limit=100,force=false,synced=false;
-const draft={p:'',n:'',s:'',t:'',c:'',b:'gps'};
+let tab='today',editing=null,mode='reply',force=false,synced=false,limit=100;
+const draft={p:'',n:'',s:'',t:'',c:'',b:'gps',src:'واتساب',g:'',nt:''};
 const myName=()=>window.SESSION?.role&&SESSION.role!=='admin'?(SESSION.name||'موظف'):(cfg.app?.manager||'المدير');
 const team=()=>[...new Set([cfg.app?.manager||'المدير',...(cfg.team||[]),myName()])];
-const state=l=>!l.next?'none':l.next<day()?'late':l.next===day()?'today':'ok';
-const when=l=>!l.next?'من غير ميعاد':l.next===day()?'النهارده':l.next===day(1)?'بكرة':(l.next<day()?'متأخر من ':'')+new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'short'}).format(new Date(l.next+'T12:00'));
-const inTab={today:l=>['late','today'].includes(state(l)),none:l=>state(l)==='none',next:l=>state(l)==='ok',all:()=>true,mine:l=>l.owner===myName()};
+const viewer=()=>window.SESSION?.role==='viewer';
+const MISS=['مشغول','مردش','مغلق'];
+const hm=t=>new Intl.DateTimeFormat('ar-EG',{hour:'numeric',minute:'2-digit'}).format(new Date(t));
+const dfull=d=>new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long'}).format(new Date(d+'T12:00'));
+const dt=v=>new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'}).format(new Date(v));
+const timed=l=>l.nextAt&&l.next&&dayOf(l.nextAt)===l.next; // the hour only counts for the date it was chosen for
+const nextText=(next,at)=>!next?'من غير ميعاد':dfull(next)+(at&&dayOf(at)===next?'، '+hm(at):'');
+const calls=l=>(l.log||[]).filter(e=>e.k!=='مرحلة'&&e.k!=='من الشيت');
+const talks=l=>calls(l).filter(e=>e.k!=='ملاحظة'); // a note is shown in the history but is not a contact
+const resOf=e=>e.res||(MISS.includes(e.t)?e.t:'رد');
+const answeredToday=l=>calls(l).some(e=>e.k!=='ملاحظة'&&!MISS.includes(resOf(e))&&dayOf(e.at)===day());
+const pending=l=>isOpen(l)&&!l.ask&&!!l.next&&l.next<=day();
+const groups={
+  replied:l=>pending(l)&&!!l.reply,
+  fresh:l=>pending(l)&&!l.reply&&!talks(l).length,
+  due:l=>pending(l)&&!l.reply&&!!talks(l).length&&l.next===day(),
+  late:l=>pending(l)&&!l.reply&&!!talks(l).length&&l.next<day(),
+  done:l=>answeredToday(l)&&!pending(l)
+};
+const GROUPS=[['replied','✅ المستشار رد، كلّمهم'],['fresh','🆕 جداد لسه ما اتكلموش'],['due','🔁 متابعة النهارده'],['late','⏰ متأخرين'],['done','✔️ خلصت النهارده']];
+const inTab={advisor:l=>isOpen(l)&&!!l.ask,next:l=>isOpen(l)&&!l.ask&&l.next>day(),none:l=>isOpen(l)&&!l.ask&&!l.next,mine:l=>isOpen(l)&&l.owner===myName(),all:isOpen};
+const pendingCount=()=>all().filter(pending).length;
+const order=(a,b)=>(b.star?1:0)-(a.star?1:0)||(timed(a)&&a.nextAt>Date.now()?1:0)-(timed(b)&&b.nextAt>Date.now()?1:0)||(a.next||'').localeCompare(b.next||'')||(a.nextAt||0)-(b.nextAt||0)||(a.at||0)-(b.at||0);
 const dup=p=>{const k=phoneKey(p||'');return k.length>=10?every().find(l=>phoneKey(l.phone)===k):null};
-const dupText=()=>{const d=dup(draft.p);return d?'⚠️ الرقم ده متسجل: '+d.name+(d.owner?'، ماسكه '+d.owner:'')+'. <button class="btn" data-open="'+esc(d.id)+'">افتحه</button>':''};
+const dupText=()=>{const d=dup(draft.p);return d?'⚠️ الرقم ده متسجل: '+esc(d.name)+(d.owner?'، ماسكه '+esc(d.owner):'')+'. <button class="btn" data-open="'+esc(d.id)+'">افتحه</button>':''};
 
+/* ---------- forms ---------- */
+const whenFields=label=>`<fieldset class="whenf"><legend>${label}</legend><div class="row">${[['1h','بعد ساعة'],['2h','بعد ساعتين'],['tom','بكرة'],['week','بعد أسبوع']].map(([v,n])=>`<button type="button" class="btn" data-sh="quick" data-v="${v}">${n}</button>`).join('')}</div><div class="pair"><label>اليوم<input type="date" data-f="d" min="${day()}"></label><label>الساعة (اختياري)<input type="time" data-f="h"></label></div></fieldset>`;
+const detailsFields=l=>`<div class="pair"><label>السعر اللي اتقاله<input data-f="price" inputmode="numeric" placeholder="${l.fees?esc(l.fees):''}"></label><label>ميعاد الزيارة<input type="datetime-local" data-f="visit"></label></div><label>الورق المطلوب منه<textarea data-f="papers" rows="2"></textarea></label>`;
+const form=(l,m)=>{
+  if(m==='miss')return `<form class="cf" data-miss="${mode.split(':')[1]||''}" onsubmit="return false"><b>📵 ${esc(mode.split(':')[1]||'')}</b>${whenFields('تكلمه تاني إمتى؟')}<button class="btn p" data-sh="savemiss">احفظ</button></form>`;
+  if(m==='reply')return `<form class="cf" onsubmit="return false"><label>اتقال إيه في المكالمة؟<textarea data-f="t" rows="4"></textarea></label>${detailsFields(l)}<div class="pair"><label>نوع التواصل<select data-f="k">${opts(KINDS.map(x=>[x,x]),'مكالمة')}</select></label><label>النتيجة<select data-f="o"><option value="">هنتابع معاه</option><option value="won">تعاقد ✅</option><option value="lost">مش هيكمل</option></select></label></div>${whenFields('المكالمة الجاية')}<button class="btn p" data-sh="savereply">احفظ المكالمة</button></form>`;
+  if(m==='ask')return `<form class="cf" onsubmit="return false"><label>السبب<select data-f="why"><option>عايز يعرف التكلفة</option><option>محتاج يتأكد من حاجة</option><option>سؤال قانوني</option></select></label><label>العميل بيسأل عن إيه؟<textarea data-f="q" rows="3"></textarea></label><button class="btn p" data-sh="send">ابعت للمستشار</button></form>`;
+  if(m==='ans')return `<form class="cf" onsubmit="return false"><label>المستشار قال إيه للعميل؟<textarea data-f="t" rows="4"></textarea></label>${detailsFields(l)}<label>مين يكمل معاه؟<select data-f="who"><option value="back">يرجع لـ ${esc(l.ask?.by||'الموظف')}</option><option value="me">المستشار يكمل معاه</option></select></label>${whenFields('المكالمة الجاية (لازم لو المستشار هيكمل)')}<button class="btn p" data-sh="answer">احفظ الرد</button></form>`;
+  return '';
+};
+const notes=l=>(l.ask?`<p class="note ask">❓ مطلوب من المستشار (${esc(l.ask.why)}): ${esc(l.ask.q)}</p>`:'')+(l.reply?`<p class="note rep">✅ رد المستشار: ${esc(l.reply.t)}</p>`:'')+(l.call?`<p class="note ${l.call.n>=3?'bad':''}">📵 ${esc(l.call.r)} (محاولة ${+l.call.n})${l.call.n>=3?' ⚠️ ابعتله واتساب أو اقفله':''}</p>`:'');
+const actions=l=>viewer()?'':`<div class="acts">${l.phone?`<a class="btn g" target="_blank" rel="noopener" href="https://wa.me/${phoneKey(l.phone)}">واتساب</a>`:''}${isOpen(l)?`<button class="btn p" data-sh="form" data-m="reply">رد</button>${MISS.map(r=>`<button class="btn" data-sh="form" data-m="miss:${r}">${r}</button>`).join('')}${l.ask?'<button class="btn p" data-sh="form" data-m="ans">رد المستشار</button>':'<button class="btn" data-sh="form" data-m="ask">حوّل للمستشار</button>'}${l.call?.n>=3?'<button class="btn d" data-sh="close">اقفله</button>':''}`:''}</div>`;
+const starBtn=l=>`<button type="button" class="star ${l.star?'on':''}" data-sh="star" title="مهم" aria-label="مهم" aria-pressed="${!!l.star}">${l.star?'★':'☆'}</button>`;
+
+/* ---------- today's calls screen ---------- */
+const card=l=>{const c=calls(l),last_=c[c.length-1],times=talks(l).length;return `<div class="sr ${!l.next?'none':l.next<day()?'late':l.next===day()?'today':'ok'} ${l.star?'starred':''}" data-id="${esc(l.id)}">
+  <div class="head">${starBtn(l)}<button type="button" class="who" data-open="${esc(l.id)}"><b>${esc(l.name)}</b><small><bdi dir="ltr">${esc(l.code||'')}</bdi> · <bdi dir="ltr">${esc(l.phone||'')}</bdi> · ${esc(l.subject||'')}</small></button><span class="when">${l.ask?'مستني المستشار':!l.next?'من غير ميعاد':l.next===day()?'النهارده'+(timed(l)?' '+hm(l.nextAt):''):l.next===day(1)?'بكرة'+(timed(l)?' '+hm(l.nextAt):''):(l.next<day()?'متأخر من ':'')+dfull(l.next)}</span></div>
+  <p class="last"><small>${esc(stage(l.stage).n)} · ${times?times+' تواصل':'لسه محدش كلمه'}</small>${last_?esc(last_.t||last_.k)+' <small>('+esc(last_.by||'')+')</small>':esc(l.details||'')}</p>${notes(l)}
+  <div class="foot">${actions(l)}<select data-own="${esc(l.id)}" aria-label="المسؤول"><option value="">— مين ماسكه؟ —</option>${[...new Set([...team(),...(l.owner?[l.owner]:[])])].map(n=>`<option ${l.owner===n?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
+  ${editing===l.id?form(l,mode.split(':')[0]):''}</div>`};
+const F=(id,v,ph,extra='')=>`<input id="${id}" value="${esc(v)}" placeholder="${ph}" aria-label="${ph}" ${extra}>`;
+const addBox=()=>`<details class="panel addbox" ${draft.open?'open':''}><summary>➕ عميل جديد</summary><div class="qa">
+  ${F('q_p',draft.p,'الرقم','dir="ltr" inputmode="tel"')}${F('q_n',draft.n,'اسم العميل')}${F('q_c',draft.c,'كود العميل (تلقائي)','dir="ltr"')}
+  <select id="q_t" aria-label="نوع الموضوع">${typeOpts(draft.t).replace('— اختار —','نوع الموضوع')}</select><select id="q_b" aria-label="الصفحة">${Object.entries(BR).map(([k,v])=>`<option value="${k}" ${draft.b===k?'selected':''}>${esc(v[0])}</option>`).join('')}</select><select id="q_src" aria-label="مصدر العميل">${SOURCES.map(x=>`<option ${draft.src===x?'selected':''}>${esc(x)}</option>`).join('')}</select>
+  ${F('q_g',draft.g,'المحافظة')}${F('q_s',draft.s,'استفساره')}${F('q_nt',draft.nt,'ملاحظات')}</div><button class="btn p" data-sh="add" style="width:100%;margin-top:8px">سجّل العميل</button><p class="dup" id="q_d">${dupText()}</p></details>`;
 window.viewSheet=()=>{
-  const open_=all().filter(isOpen),count=k=>open_.filter(inTab[k]).length;
-  const rows=open_.filter(inTab[tab]).sort((a,b)=>(a.next||'').localeCompare(b.next||'')||(a.at||0)-(b.at||0));
-  return `<div id="sheetbox"><div class="panel"><h3>عميل جديد من الواتساب</h3><div class="qa">
-    <input id="q_c" dir="ltr" placeholder="كود العميل (تلقائي)" value="${esc(draft.c)}" aria-label="كود العميل"><input id="q_p" dir="ltr" inputmode="tel" placeholder="الرقم" value="${esc(draft.p)}" aria-label="الرقم"><input id="q_n" placeholder="اسم العميل (لو معروف)" value="${esc(draft.n)}" aria-label="الاسم"><select id="q_t" aria-label="نوع الموضوع">${typeOpts(draft.t).replace('— اختار —','نوع الموضوع')}</select><input id="q_s" placeholder="استفساره" value="${esc(draft.s)}" aria-label="الاستفسار">
-    <select id="q_b" aria-label="الصفحة">${Object.entries(BR).map(([k,v])=>`<option value="${k}" ${draft.b===k?'selected':''}>${esc(v[0])}</option>`).join('')}</select><button class="btn p" data-sh="add">سجّل</button></div><p class="dup" id="q_d">${dupText()}</p></div>
-  <div class="tabs">${[['today','النهارده والمتأخر'],['none','من غير ميعاد'],['next','الجاي'],['mine','بتوعي'],['all','كل المفتوحين']].map(([k,n])=>`<button class="btn ${tab===k?'on':''}" data-sh="tab" data-k="${k}">${n} (${count(k)})</button>`).join('')}</div>
-  ${rows.slice(0,limit).map(l=>{const last_=[...(l.log||[])].reverse().find(x=>x.k!=='مرحلة');return `<div class="sr ${state(l)}" data-id="${esc(l.id)}">
-    <button type="button" class="who" data-open="${esc(l.id)}"><b>${esc(l.name)}</b><small dir="ltr">${esc(l.code||'')}</small><small dir="ltr">${esc(l.phone||'')}</small><small>${esc(l.subject||'')}</small></button>
-    <div><small>${esc(stage(l.stage).n)}</small>${last_?esc(last_.t)+'<small>'+esc(last_.by||'')+'</small>':'<small>لسه محدش كلمه</small>'}</div>
-    <div><b>${when(l)}</b></div>
-    <select data-own="${esc(l.id)}" aria-label="المسؤول"><option value="">— مين ماسكه؟ —</option>${[...new Set([...team(),...(l.owner?[l.owner]:[])])].map(n=>`<option ${l.owner===n?'selected':''}>${esc(n)}</option>`).join('')}</select>
-    <div class="acts">${l.phone?`<a class="btn g" target="_blank" rel="noopener" href="https://wa.me/${phoneKey(l.phone)}">واتساب</a>`:''}<button class="btn p edit" data-sh="open">رد</button><button class="btn edit" data-sh="miss">مردش</button></div>
-    ${editing===l.id?`<form onsubmit="return false"><input id="r_t" placeholder="اتقال إيه؟" aria-label="اتقال إيه"><select id="r_w" aria-label="المتابعة الجاية"><option value="2">نكلمه بعد يومين</option><option value="1">بكرة</option><option value="7">بعد أسبوع</option><option value="30">بعد شهر</option><option value="won">تعاقد ✅</option><option value="lost">مش هيكمل</option></select><input type="date" id="r_d" aria-label="أو تاريخ محدد" min="${day()}"><button class="btn p" data-sh="done">احفظ</button></form>`:''}</div>`}).join('')||'<div class="panel">مفيش حد هنا 👌</div>'}
-  ${rows.length>limit?'<button class="btn" data-sh="more" style="width:100%">اعرض أكتر</button>':''}</div>`;
+  const every_=all(),done=every_.filter(groups.done);
+  let body;
+  if(tab==='today'){body=GROUPS.map(([k,n])=>{const r=every_.filter(groups[k]).sort(order);return r.length?`<h3 class="gh">${n} <em>${r.length}</em></h3>${r.map(card).join('')}`:''}).join('')||'<div class="panel">مفيش مكالمات النهارده 👌</div>'}
+  else{const r=every_.filter(inTab[tab]).sort(order);body=(r.slice(0,limit).map(card).join('')||'<div class="panel">مفيش حد هنا 👌</div>')+(r.length>limit?'<button class="btn" data-sh="more" style="width:100%">اعرض أكتر</button>':'')}
+  return `<div id="sheetbox"><h2 class="ctitle">📞 مكالمات اليوم <small>باقي ${pendingCount()} · خلصت ${done.length}</small></h2>${viewer()?'':addBox()}
+  <div class="tabs">${[['today','النهارده',pendingCount()],['advisor','مطلوب من المستشار'],['next','الجاي'],['none','من غير ميعاد'],['mine','بتوعي'],['all','كل المفتوحين']].map(([k,n,c])=>`<button class="btn ${tab===k?'on':''}" data-sh="tab" data-k="${k}">${n} (${c??every_.filter(inTab[k]).length})</button>`).join('')}</div>${body}</div>`;
+};
+window.callStats=()=>{const o=all().filter(isOpen);return `<div class="cstats">${[['today','مكالمات باقية النهارده',pendingCount()],['advisor','مستنيين المستشار',o.filter(l=>l.ask).length],['today','المستشار رد، كلّمهم',o.filter(groups.replied).length],['all','ماقدرناش نوصلهم',o.filter(l=>l.call).length]].map(([k,n,c])=>`<button type="button" data-sh="go" data-k="${k}"><b>${c}</b><span>${n}</span></button>`).join('')}</div>`};
+
+/* ---------- client window ---------- */
+const colour=r=>r==='رد'?'#5fd9a0':r==='رد المستشار'?'#7fbcff':MISS.includes(r)?'#ffc261':'#aab4cc';
+const kv=(k,v)=>v?`<div><small>${k}</small><b>${esc(v)}</b></div>`:'';
+const logView=l=>{const c=calls(l);if(!c.length)return '<p class="hint">لسه مفيش مكالمات.</p>';
+  let seen='',num_=0;return c.map(e=>({e,n:e.k==='ملاحظة'?0:++num_})).reverse().map(({e,n})=>{const r=e.k==='ملاحظة'?'ملاحظة':resOf(e),d=dayOf(e.at),head=d!==seen?`<h4 class="lday">${dfull(d)}</h4>`:'';seen=d;
+    return head+`<article class="call" style="--c:${colour(r)}"><header><i>${n||'✎'}</i><b>${esc(e.k)} ${n||''}</b>${r!=='ملاحظة'?`<em>${esc(r)}</em>`:''}<span>${hm(e.at)}</span></header>
+    <div class="lg">${kv('مين كلمه',e.by)}${kv('المكالمة الجاية',e.next?nextText(e.next,e.nextAt):'')}${kv('السعر اللي اتقاله',e.price?num(e.price)+' ج':'')}${kv('ميعاد الزيارة',e.visit?dt(e.visit):'')}</div>
+    <p class="said"><small>اتقال إيه</small>${esc(e.t||'—')}</p>${e.papers?`<p class="said"><small>الورق المطلوب منه</small>${esc(e.papers)}</p>`:''}</article>`}).join('')};
+window.detail=id=>{
+  const l=leads[id];if(!l)return close();open=id;
+  const p=phoneKey(l.phone),msg=encodeURIComponent((cfg.hello||'').replace('مؤسسة GPS للاستشارات القانونية',BR[bk(l)][2]).replace('{الاسم}',l.name));
+  const c=calls(l),t_=talks(l),papers=[...c].reverse().find(e=>e.papers)?.papers,stages=(l.log||[]).filter(e=>e.k==='مرحلة'||e.k==='من الشيت');
+  sheet(l.name,`<div data-id="${esc(l.id)}" class="cbox">
+  <div class="row" style="align-items:center">${viewer()?'':starBtn(l)}<span class="tag">${esc(stage(l.stage).n)}</span></div>
+  <div class="panel facts">${[['كود العميل',l.code],['اسم العميل',l.name],['رقم الموبايل',l.phone],['الصفحة',BR[bk(l)][0]],['مصدر العميل',l.source],['نوع الموضوع',l.subject],['المسؤول',l.owner],['السعر / الأتعاب',l.fees?num(l.fees)+' ج':''],['ميعاد الزيارة',l.appt?dt(l.appt):''],['الورق المطلوب',papers]].map(([k,v])=>`<p><small>${k}</small><b>${esc(v||'—')}</b></p>`).join('')}</div>${extraView(l)}
+  <div class="lsum">${kv('عدد مرات التواصل',String(t_.length))}${kv('آخر مرة',t_.length?dfull(dayOf(t_[t_.length-1].at)):'لسه')}${kv('الجاية',isOpen(l)?nextText(l.next,l.nextAt):'اتقفل')}</div>
+  ${notes(l)}${actions(l)}${editing===l.id?form(l,mode.split(':')[0]):''}
+  <h3>📞 سجل المكالمات <small>(الأحدث فوق)</small></h3>${logView(l)}
+  <div class="row" style="margin:12px 0">${p?`<a class="btn g" href="https://wa.me/${p}?text=${msg}" target="_blank" rel="noopener">واتساب برسالة ترحيب</a><a class="btn" href="tel:${esc(latin(l.phone).replace(/[^\d+]/g,''))}">اتصال</a>`:''}<button class="btn" data-act="copy">نسخ الرقم</button><button class="btn" data-act="edit">تعديل البيانات</button></div>
+  ${ai?`<div class="panel"><button class="btn ai" data-act="draft">✨ اكتبلي رسالة متابعة</button><textarea id="draft" rows="4" hidden style="margin-top:8px" aria-label="الرسالة"></textarea><a class="btn g" id="send" hidden target="_blank" rel="noopener" style="margin-top:8px">ابعتها على واتساب</a></div>`:''}
+  <h3>المرحلة</h3><div class="chips">${cfg.stages.map(s=>`<button class="chip" aria-pressed="${stage(l.stage).id===s.id}" data-setstage="${esc(s.id)}">${esc(s.n)}</button>`).join('')}</div>
+  <details><summary>تغيير المراحل</summary><div class="tl">${[...stages].reverse().map(e=>`<p>${esc(e.t||e.k)}<small>${nice(dayOf(e.at))}${e.by?' ، '+esc(e.by):''}</small></p>`).join('')}<p>اتضاف<small>${nice(dayOf(l.at))}</small></p></div></details>
+  <button class="btn d" data-act="del">حذف العميل</button></div>`);
 };
 
+/* ---------- actions ---------- */
 const _render=render;
 render=()=>{
   document.body.classList.toggle('sheetview',view==='sheet');
-  if(view==='sheet'&&!force&&document.activeElement?.closest('#sheetbox')&&document.activeElement.matches('input,select'))return;
-  const keep=['r_t','r_w','r_d'].map(i=>$(i)?.value);
+  if(view==='sheet'&&!force&&document.activeElement?.closest('#sheetbox')&&document.activeElement.matches('input,select,textarea'))return;
+  // keep what is typed in an open form when data arrives from another user
+  const keep=[...document.querySelectorAll('#sheetbox .cf [data-f]')].map(x=>[x.dataset.f,x.value]),box=draft.open&&$('q_d')?document.querySelector('.addbox'):null;
   force=false;_render();
-  ['r_t','r_w','r_d'].forEach((i,n)=>{if($(i)&&keep[n]!==undefined)$(i).value=keep[n]});
+  for(const [k,v] of keep){const el=document.querySelector(`#sheetbox .cf [data-f="${k}"]`);if(el&&v)el.value=v}
   if(view==='sheet'&&ready&&!synced&&window.TEAM&&window.SESSION?.role==='admin'){synced=true;TEAM.list().then(m=>{const names=m.map(x=>x.name);if(JSON.stringify(names)!==JSON.stringify(cfg.team||[])){cfg.team=names;saveCfg()}}).catch(()=>{}).finally(()=>setTimeout(()=>synced=false,30000))}
 };
-const again=()=>{force=true;if(document.activeElement?.closest("#sheetbox"))document.activeElement.blur();render()}; // render() skips while a field is focused
-const put=l=>{save(l);again()}; // save() may render before the row is stored
-const log=(l,k,t)=>[...(l.log||[]),{at:Date.now(),k,t,by:myName()}];
+const again=()=>{force=true;if(document.activeElement?.closest('#sheetbox'))document.activeElement.blur();render()};
+const put=l=>{save(l);again()};
+const add=(l,e)=>[...(l.log||[]),{at:Date.now(),by:myName(),...e}];
 const addNew=()=>{
   const phone=draft.p.trim(),name=draft.n.trim();
   if(phoneKey(phone).length<10)return toast('اكتب رقم صحيح');
   if(dup(phone))return toast('الرقم متسجل قبل كده');
   const c=draft.c.trim().toUpperCase();if(c&&every().some(x=>x.code===c))return toast('الكود ده مستخدم');
-  const l={...(c?{code:c,codeManual:true}:{}),...(draft.s.trim()?{details:draft.s.trim()}:{}),id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),brand:draft.b,name:name||phone,phone,subject:draft.t,source:'واتساب',stage:'new',at:Date.now(),next:day(),owner:myName(),log:[]};
-  Object.assign(draft,{p:'',n:'',s:'',t:'',c:''});tab='today';put(l);toast('اتسجل، وهيفضل قدامك لحد ما تقفله');
+  const l={...(c?{code:c,codeManual:true}:{}),details:draft.s.trim(),gov:draft.g.trim(),notes:draft.nt.trim(),id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),brand:draft.b,name:name||phone,phone,subject:draft.t,source:draft.src,stage:cfg.stages[0].id,at:Date.now(),next:day(),owner:myName(),log:[]};
+  Object.assign(draft,{p:'',n:'',s:'',t:'',c:'',g:'',nt:''});tab='today';put(l);toast('اتسجل في مكالمات اليوم');
 };
-document.addEventListener('input',e=>{const k={q_p:'p',q_n:'n',q_s:'s',q_t:'t',q_c:'c',q_b:'b'}[e.target.id];if(!k)return;draft[k]=e.target.value;if(k==='p')$('q_d').innerHTML=dupText()});
+const KEY={q_p:'p',q_n:'n',q_s:'s',q_t:'t',q_c:'c',q_b:'b',q_src:'src',q_g:'g',q_nt:'nt'};
+const typed=e=>{const k=KEY[e.target.id];if(!k)return;draft[k]=e.target.value;if(k==='p')$('q_d').innerHTML=dupText()};
+document.addEventListener('input',typed);document.addEventListener('change',typed);
+document.addEventListener('toggle',e=>{if(e.target.classList?.contains('addbox'))draft.open=e.target.open},true);
 document.addEventListener('paste',e=>{if(e.target.id!=='q_p')return;const t=latin(e.clipboardData.getData('text')),m=t.match(/\+?\d[\d\s-]{8,}\d/);if(!m||m[0]===t.trim())return;e.preventDefault();
   draft.p=m[0].replace(/[\s-]/g,'');draft.s=t.replace(m[0],'').replace(/\s+/g,' ').trim();$('q_p').value=draft.p;$('q_s').value=draft.s;$('q_d').innerHTML=dupText()});
-document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(['q_c','q_p','q_n','q_s'].includes(e.target.id))addNew();if(e.target.id==='r_t')e.target.closest('form').querySelector('[data-sh="done"]').click()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&['q_p','q_n','q_c','q_g','q_s','q_nt'].includes(e.target.id))addNew()});
 document.addEventListener('change',e=>{const id=e.target.dataset?.own;if(!id||!leads[id])return;e.target.blur();put({...leads[id],owner:e.target.value})});
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-sh]');if(!b)return;e.stopPropagation();
-  const a=b.dataset.sh,id=b.closest('[data-id]')?.dataset.id,l=leads[id];
+  const a=b.dataset.sh,box=b.closest('[data-id]'),id=box?.dataset.id,l=leads[id],inWin=!!b.closest('#sheet');
   if(a==='add')return addNew();
   if(a==='tab'){tab=b.dataset.k;editing=null;limit=100;return again()}
   if(a==='more'){limit+=100;return again()}
-  if(a==='open'){editing=editing===id?null:id;again();return $('r_t')?.focus()}
+  if(a==='go'){tab=b.dataset.k;editing=null;view='sheet';again();return scrollTo(0,0)}
+  const f=b.closest('form'),v=k=>(f?.querySelector(`[data-f="${k}"]`)?.value||'').trim();
+  if(a==='quick'){const k=b.dataset.v,t=new Date();const d=f.querySelector('[data-f="d"]'),h=f.querySelector('[data-f="h"]');
+    if(k==='1h'||k==='2h'){t.setHours(t.getHours()+(k==='1h'?1:2));d.value=dayOf(t.getTime());h.value=String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')}
+    else{d.value=day(k==='tom'?1:7);h.value=''}return}
   if(!l)return;
-  if(window.SESSION?.role==='viewer')return toast('حسابك للمشاهدة بس');
-  if(a==='miss'){put({...l,next:day(1),owner:l.owner||myName(),log:log(l,'مكالمة','مردش')});return toast('هنفكرك تكلمه بكرة')}
-  if(a==='done'){const t=$('r_t').value.trim(),w=$('r_w').value,d=$('r_d').value;
-    if(!t)return toast('اكتب اتقال إيه');
-    const closed=w==='won'||w==='lost';
-    const next=closed?'':(d||day(+w));
-    const st=closed?w:l.stage==='new'?(cfg.stages[1]?.k==='open'?cfg.stages[1].id:l.stage):l.stage;
-    editing=null;
-    const lg=log(l,'مكالمة',t);if(st!==l.stage)lg.push({at:Date.now(),k:'مرحلة',t:'بقى: '+stage(st).n,by:myName()});
-    put({...l,stage:st,next,owner:l.owner||myName(),log:lg});
-    toast('اتحفظ')}
+  if(viewer())return toast('حسابك للمشاهدة بس');
+  const done=m=>{editing=null;again();if(inWin)detail(l.id);toast(m)};
+  const save_=x=>{save(x)};
+  const when=()=>{const d=v('d'),h=v('h');return{next:d,nextAt:d&&h?new Date(d+'T'+h).getTime():0}};
+  const extra=()=>({price:+latin(v('price')).replace(/[^\d.]/g,'')||0,visit:v('visit'),papers:v('papers')});
+  const apply=(x,ex)=>({...x,...(ex.price?{fees:ex.price}:{}),...(ex.visit?{appt:ex.visit}:{})});
+  if(a==='star'){save_({...l,star:!l.star});again();if(inWin)detail(l.id);return}
+  if(a==='form'){const m=b.dataset.m;if(editing===id&&mode===m)editing=null;else{editing=id;mode=m}again();if(inWin)detail(id);
+    return (inWin?$('sheet'):document).querySelector('.cf textarea,.cf [data-f="d"]')?.focus()}
+  if(a==='savemiss'){const r=f.dataset.miss,w=when();if(!w.next)return toast('اختار تكلمه تاني إمتى');
+    save_({...l,...w,call:{r,n:(l.call?.n||0)+1},owner:l.owner||myName(),log:add(l,{k:'مكالمة',t:r,res:r,...w})});return done('اتسجل. هتلاقيه في ميعاده')}
+  if(a==='savereply'){const t=v('t'),o=v('o'),w=o?{next:'',nextAt:0}:when(),ex=extra();
+    if(!t)return toast('اكتب اتقال إيه');if(!o&&!w.next)return toast('اختار المكالمة الجاية إمتى');
+    const st=o||(l.stage===cfg.stages[0].id&&cfg.stages[1]?.k==='open'?cfg.stages[1].id:l.stage);
+    const log=add(l,{k:v('k')||'مكالمة',t,res:'رد',...w,...ex});
+    if(st!==l.stage)log.push({at:Date.now(),k:'مرحلة',t:'بقى: '+stage(st).n,by:myName()});
+    save_(apply({...l,...w,stage:st,call:null,reply:null,ask:o?null:l.ask||null,owner:l.owner||myName(),log},ex));return done('اتحفظت المكالمة')}
+  if(a==='send'){const why=v('why'),q=v('q');if(!q)return toast('اكتب العميل بيسأل عن إيه');
+    save_({...l,ask:{why,q,by:l.owner||myName(),at:Date.now()},reply:null,call:null,owner:l.owner||myName(),log:add(l,{k:'ملاحظة',t:'اتحول للمستشار ('+why+'): '+q})});return done('اتبعت للمستشار')}
+  if(a==='answer'){const t=v('t'),mine=v('who')==='me',ex=extra();if(!t)return toast('اكتب المستشار قال إيه');
+    const w=when();if(mine&&!w.next)return toast('اختار المكالمة الجاية إمتى');
+    const next=mine?w:{next:day(),nextAt:0};
+    save_(apply({...l,...next,ask:null,call:null,reply:mine?null:{t,by:myName()},owner:mine?myName():l.ask?.by||l.owner,log:add(l,{k:'مكالمة',t,res:'رد المستشار',...(mine?w:{}),...ex})},ex));
+    return done(mine?'اتحفظ، وهتكمل معاه':'اتحفظ، ورجع للموظف')}
+  if(a==='close'){if(!confirm('تقفل العميل على إنه مش هيكمل؟'))return;
+    save_({...l,stage:'lost',call:null,reply:null,ask:null,next:'',nextAt:0,log:add(l,{k:'مرحلة',t:'بقى: '+stage('lost').n})});return done('اتقفل')}
 },true);
 })();
 </script>
+<style>
+body.sheetview .wrap{max-width:900px}
+.ctitle{margin:0 0 10px}.ctitle small{font-size:14px;opacity:.75}.gh{margin:16px 0 8px}.gh em{font-style:normal;color:var(--gold2)}
+.addbox summary,.cbox details summary{cursor:pointer;font-weight:800}.addbox[open] summary{margin-bottom:10px}
+.qa{display:grid;gap:8px;grid-template-columns:1fr}.qa input,.qa select{margin:0;width:100%}@media(min-width:700px){.qa{grid-template-columns:repeat(3,1fr)}}
+.dup{color:#ffb4b4;font-weight:700}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.tabs button.on{outline:3px solid var(--gold2)}
+.sr{border-radius:16px;padding:10px 12px;margin-bottom:8px;background:#ffffff0d;border:1px solid #ffffff1f;border-inline-start:6px solid #35c58a}
+.sr.late{border-inline-start-color:#ff5d6c}.sr.today{border-inline-start-color:#f2c14e}.sr.none{border-inline-start-color:#8b93a8}.sr.starred{background:#d9ad581f;border-color:#d9ad5888}
+.sr .head{display:flex;gap:8px;align-items:flex-start}.sr .who{flex:1;min-width:0;cursor:pointer;background:none;border:0;color:inherit;font:inherit;text-align:start;padding:0}.sr .who b{font-size:16px}.sr small{display:block;opacity:.75;overflow-wrap:anywhere}.sr .when{font-size:13px;font-weight:700}
+.star{background:none;border:0;color:#f2c14e;font-size:24px;line-height:1;cursor:pointer;padding:0}
+.sr .last{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}.sr .last small{display:inline}.sr .last>small:first-child{display:block}
+.sr .foot{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center}.sr .foot select{margin:0;width:auto}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.acts .btn{padding:6px 12px}
+.cf{display:grid;gap:8px;margin-top:8px;padding:10px;border:1px solid #d9ad5877;border-radius:14px;background:#0004}.cf label{margin:0}.cf textarea,.cf input,.cf select{margin:4px 0 0;width:100%}
+.cf fieldset{border:0;padding:0;margin:0;min-width:0}.cf legend{font-weight:800;margin-bottom:6px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.note{margin:4px 0;font-size:13px;font-weight:700;color:#ffd27a;white-space:pre-wrap;overflow-wrap:anywhere}.note.ask{color:#9fd0ff}.note.rep{color:#6fe0a8}.note.bad{color:#ff8a95}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.facts p{margin:0}.facts small{display:block;opacity:.7}.facts b{overflow-wrap:anywhere;white-space:pre-wrap}
+.lsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.lsum div{background:#ffffff10;border-radius:12px;padding:8px;text-align:center}.lsum small,.lg small,.said small{display:block;opacity:.65;font-size:12px}.lsum b{color:var(--gold2)}
+.lday{margin:12px 0 6px;color:var(--gold2)}
+.call{border-radius:14px;border-inline-start:5px solid var(--c);background:#ffffff0d;padding:10px 12px;margin-bottom:8px}.call header{display:flex;gap:8px;align-items:center;margin:0 0 8px;position:static;background:none;padding:0;border:0}
+.call header i{width:26px;height:26px;border-radius:50%;background:var(--c);color:#08101f;font-style:normal;font-weight:800;display:grid;place-items:center;flex:none}.call header em{font-style:normal;font-size:12px;border:1px solid var(--c);color:var(--c);border-radius:20px;padding:0 10px}.call header span{margin-inline-start:auto;font-size:12px;opacity:.7}
+.lg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.said{margin:6px 0 0;background:#0005;border-radius:10px;padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.cstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}.cstats button{border:1px solid #ffffff24;border-radius:14px;background:#ffffff0f;color:inherit;font:inherit;padding:8px;cursor:pointer}.cstats b{display:block;font-size:22px;color:#f2d58f}
+@media(max-width:700px){.cstats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 </body>
 </html>
